@@ -23,7 +23,7 @@
  "kind": "input_provider",
  "id": "ultraleap",
  "source_repo": "DisplayXR/displayxr-ultraleap",
- "recommended": "0.1.0",
+ "recommended": "0.1.1",
  "optional": true,
  "abi": {
   "xrt_input_plugin": {
@@ -104,8 +104,8 @@
   }
  ],
  "windows": {
-  "version": "0.1.0",
-  "file": "DisplayXRUltraleapSetup-0.1.0.<build>.exe",
+  "version": "0.1.1",
+  "file": "DisplayXRUltraleapSetup-0.1.1.<build>.exe",
   "args": [
    "/S"
   ],
@@ -113,7 +113,8 @@
   "registration": "HKLM\\Software\\DisplayXR\\InputProviders\\ultraleap (ProbeOrder 50)",
   "exit_codes": {
    "0": "ok",
-   "3": "installed runtime is older than runtime_range.min (pass /FORCE to override)"
+   "3": "installed runtime is older than runtime_range.min (pass /FORCE to override)",
+   "6": "the provider DLL is in use by a running program (an OpenXR app): close DisplayXR apps and run again; nothing was changed. Also the uninstaller's code for the same case"
   },
   "status": "preview: v0.1.0 released, signed; run on hardware (load, presence, loss/return, install); real-hand tracking not yet checked by a person"
  },

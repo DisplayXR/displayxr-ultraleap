@@ -135,8 +135,16 @@ variables still work for one release, with a warning.
 Ultraleap's. It stops if the installed runtime is older than the range and tells you
 if the Ultraleap software or its OpenXR layer needs attention. Details:
 [docs/packaging.md](docs/packaging.md). Releases: [v0.1.0](../../releases/tag/v0.1.0)
-(signed). The installer does not restart `displayxr-service`: restart the service after
-installing, and quit it before upgrading or uninstalling (it holds the DLL loaded).
+(signed).
+
+Upgrading and uninstalling (from v0.1.1): the DLL is loaded by `displayxr-service`
+and by every running OpenXR app. The installer and the uninstaller stop the service if
+it is running and start it again afterwards (non-elevated), so the new DLL is in use
+at once, or the removed one is gone. They never close an app: if one still has the
+DLL loaded they ask you to close it (Retry / Cancel), and with `/S` they exit with
+code 6 having changed nothing. `/NOSTART` leaves the service stopped (for a bundle
+that restarts it once at the end). v0.1.0's installer did not do this: quit the
+service before running it over v0.1.0, or restart the service afterwards.
 
 ## The Ultraleap OpenXR layer caveat
 
@@ -219,7 +227,8 @@ Not verified yet:
   the view moves with WASD / mouse-look;
 - a physical unplug (only the USB device disable above);
 - the idle watchdog with a real consumer over a long session;
-- the installer restarting a running service (it does not; see Install).
+- the v0.1.1 installer stopping and restarting the service on the hardware box (CI runs
+  it on a hosted Windows runner only).
 
 The checklist for the Windows box with the hardware is
 [docs/windows-validation.md](docs/windows-validation.md).

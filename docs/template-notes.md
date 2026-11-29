@@ -108,9 +108,10 @@ vendor also installs an implicit OpenXR layer that interferes.
 ### 5. Packaging
 
 - The installer (`installer/*.nsi`) follows the runtime's rules: it owns only its own
-  rows and files, has no install-order requirement, releases its DLL through Restart
-  Manager, never starts the service elevated, honours `/S`, and writes the allowlist
-  row for the exact DLL it packs.
+  rows and files, has no install-order requirement, stops a running service and
+  starts it again afterwards (never elevated, never killing an app: an app that holds
+  the DLL gets a prompt, or exit 6 under `/S`), honours `/S` and `/NOSTART`, and
+  writes the allowlist row for the exact DLL it packs.
 - The Ultraleap check in the installer is the pattern for **a prerequisite you do not
   ship**: look for it, explain when it is missing, install anyway — because the
   provider itself copes (`docs/packaging.md`). If you own your SDK's DLLs, ship them

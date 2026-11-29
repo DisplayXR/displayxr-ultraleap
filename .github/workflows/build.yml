@@ -22,6 +22,9 @@
 #   nsis-signed  the SIGNED path of the script on Windows with a no-op signer:
 #             the INNER pass runs, writes the uninstaller, and the signer is
 #             called on the uninstaller and on the installer (two-pass)
+#   test-installer  a runnable, unsigned installer for the hardware box: the
+#             signed DLL of a release + this branch's installer script (only
+#             while the provider sources are unchanged since that release)
 #
 # A green run means "the sources build against the pinned runtime, the provider
 # loads through that runtime's loader, and the no-Ultraleap state behaves".
@@ -367,6 +370,67 @@ jobs:
           Write-Host "signer was called on:"; $signed | ForEach-Object { Write-Host "  $_" }
           if (-not ($signed -match 'DisplayXRUltraleap_Uninstall\.exe$')) { throw "the uninstaller was not signed" }
           if (-not ($signed -match '\.exe$' | Where-Object { $_ -notmatch 'DisplayXRUltraleap_Uninstall' })) { throw "the installer was not signed (!finalize)" }
+
+  test-installer:
+    name: test installer (released DLL + this installer script)
+    # A RUNNABLE installer for the hardware box, from a hosted runner. Hosted
+    # runners have no LeapC.h, so they cannot build the real provider DLL; this
+    # job takes the DLL out of the signed release named by PAYLOAD_TAG instead
+    # (Authenticode-checked) and packs it with THIS branch's installer script,
+    # unsigned. Valid only while src/ and cmake/ are unchanged since
+    # PAYLOAD_TAG, i.e. for an installer-only change: otherwise the job says so
+    # and uploads nothing. Not a release artifact: releases come from the
+    # signing provider.
+    runs-on: windows-2022
+    env:
+      PAYLOAD_TAG: v0.1.0
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build the test installer
+        id: build
+        shell: pwsh
+        run: |
+          git diff --quiet "$env:PAYLOAD_TAG" HEAD -- src cmake
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::notice::src/ or cmake/ changed since $env:PAYLOAD_TAG: the released DLL is not this branch's provider. No test installer (it needs the signing provider's build)."
+            "built=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $w = Join-Path $env:RUNNER_TEMP 'test-installer'
+          New-Item -ItemType Directory -Force "$w\rel", "$w\x", "$w\bin\plugins", "$w\out" | Out-Null
+          gh release download $env:PAYLOAD_TAG -p 'DisplayXRUltraleapSetup-*.exe' -D "$w\rel"
+          if ($LASTEXITCODE -ne 0) { throw "could not download the $env:PAYLOAD_TAG installer" }
+          $rel = Get-ChildItem "$w\rel\DisplayXRUltraleapSetup-*.exe" | Select-Object -First 1
+          & 7z e -y "-o$w\x" $rel.FullName DisplayXR-Ultraleap.dll | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z could not extract the DLL from $($rel.Name)" }
+          $dll = "$w\x\DisplayXR-Ultraleap.dll"
+          $sig = Get-AuthenticodeSignature $dll
+          if ($sig.Status -ne 'Valid') { throw "the extracted DLL is not validly signed ($($sig.Status))" }
+          Write-Host "payload: $($rel.Name) -> DisplayXR-Ultraleap.dll, signed by $($sig.SignerCertificate.Subject)"
+          Copy-Item $dll "$w\bin\plugins\"
+          $ver = (Select-String -Path CMakeLists.txt -Pattern '^\s+VERSION\s+(\d+)\.(\d+)\.(\d+)').Matches[0].Groups
+          $v = "$($ver[1]).$($ver[2]).$($ver[3])"
+          cmake "-DDLL=$w\bin\plugins\DisplayXR-Ultraleap.dll" "-DVERSION=$v" "-DOUT=$w\Allowlist.nsh" -P installer/gen_allowlist_nsh.cmake
+          if ($LASTEXITCODE -ne 0) { throw "allowlist generation failed" }
+          $c = Get-Content catalog/ultraleap-hands.json -Raw | ConvertFrom-Json
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          & $makensis /V3 /WX "/DVERSION=$v" "/DVERSION_MAJOR=$($ver[1])" "/DVERSION_MINOR=$($ver[2])" "/DVERSION_PATCH=$($ver[3])" "/DBUILD_NUM=$env:GITHUB_RUN_NUMBER" `
+            "/DRUNTIME_PIN=$($env:RUNTIME_REF.TrimStart('v'))" "/DRUNTIME_MIN=$($c.runtime_range.min)" "/DRUNTIME_MAX=$($c.runtime_range.verified_max)" `
+            "/DBIN_DIR=$w\bin" "/DSOURCE_DIR=$PWD" "/DOUTPUT_DIR=$w\out" "/DALLOWLIST_NSH=$w\Allowlist.nsh" `
+            installer/DisplayXRUltraleapInstaller.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+          Get-ChildItem "$w\out"
+          "built=true" >> $env:GITHUB_OUTPUT
+          "dir=$w\out" >> $env:GITHUB_OUTPUT
+      - if: steps.build.outputs.built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DisplayXR-Ultraleap-test-installer
+          path: ${{ steps.build.outputs.dir }}/DisplayXRUltraleapSetup-*.exe
+          if-no-files-found: error
 
   sdk-windows:
     name: windows (REAL SDK header, self-hosted)

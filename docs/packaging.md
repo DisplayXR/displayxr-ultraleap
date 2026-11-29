@@ -71,6 +71,35 @@ on Linux, macOS and Windows — the loader's found / not-found / refused paths
 the not-found state and with the stand-in bound, and the stand-in appearing while the
 provider was already running. Never against a real LeapC.
 
+## Stopping and restarting the service (v0.1.1)
+
+`DisplayXR-Ultraleap.dll` is loaded by every runtime host: `displayxr-service.exe`
+for its whole life, and every in-process OpenXR app (the DisplayXR Browser, engine
+players, the demos) for the life of the process. A loaded DLL cannot be replaced or
+deleted, and a service that keeps running keeps the old one. The v0.1.0 installer
+asked Restart Manager to release the file; on hardware it neither stopped nor
+restarted the service. From v0.1.1 the installer and the uninstaller do what the
+runtime's own installer does (`installer/DisplayXRInstaller.nsi` there,
+`CloseRuntimeClients`, #1268 / #2713), with no helper binary:
+
+| Case | What happens |
+|---|---|
+| Service running, no app has the DLL | `taskkill /f /im displayxr-service.exe` (exit 0 = it was running, remembered; 128 = it was not); the DLL is replaced / deleted; the service is started again through `explorer.exe`, so at the user's medium integrity, never elevated from the installer. |
+| Service not running | Nothing is stopped and nothing is started. |
+| A fresh install (no DLL yet) | The same: a running service is stopped and started again, so it loads the provider now rather than at the next logon. |
+| An app still has the DLL loaded | Never killed: apps are the user's. The installer waits up to ~10 s for the service's image to unmap, then names the holders (64-bit `tasklist /m`) and asks **Retry / Cancel**. Retry stops the service again (in case something restarted it) and checks again. Cancel ends the run with exit code **6** and nothing changed; the service is started again. |
+| The same under `/S` | No prompt: after the ~10 s wait, exit code **6**, nothing changed, the service started again. The holders are written to `LastInstallBlockers` under `HKLM\Software\DisplayXR\Plugins\Ultraleap` for a bundle to show (cleared by the next successful install). |
+| `/NOSTART` | After a successful install or uninstall the service is left stopped (a bundle restarts it once at the end of its chain). The switch name is the runtime's and the Leia SR plug-in's. An **aborted** run still restarts a service it stopped, as the runtime's installer does (#2713): an abort leaves the machine as it was. |
+| The uninstaller | The same steps, before anything is removed: with the DLL in use it exits 6 and removes nothing. If an app maps the DLL between the check and the delete, the DLL is removed at the next reboot. |
+
+The lock test is opening the DLL for append, which a mapped image never allows: the
+exact operation the install or delete is about to need. Any later failure of the run
+(`.onInstFailed` / `un.onUninstFailed`) also restarts a service the run stopped.
+
+*To verify* on the hardware box: every row above (`docs/windows-validation.md`
+section 6). CI only compiles the script; the `test-installer` job builds a runnable
+installer from the v0.1.0 release's signed DLL and this script, for that run.
+
 ## The runtime range in the installer
 
 One provider binary is valid for the runtime releases whose shared headers are
