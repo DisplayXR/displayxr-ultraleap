@@ -127,7 +127,11 @@ What this repository provides for it:
 
 - `SIGN_CMD` in the environment makes `scripts\build-windows.bat all` a full signed
   build: the provider DLL is signed in the install tree first, the allowlist digest is
-  taken from the signed bytes, then NSIS signs the installer and the uninstaller.
+  taken from the signed bytes, then NSIS signs the installer (`!finalize`) and the
+  uninstaller. The uninstaller is signed in a two-pass build (an INNER makensis pass
+  writes it to `%TEMP%`, it is signed there and `File`-included by the real pass),
+  not with `!uninstfinalize`, which leaves a dangling certificate table on a small
+  uninstaller. `build.yml`'s `nsis-signed` job runs that path with a no-op signer.
 - `scripts/sign-release.sh <tag>` dispatches `$DXR_SIGN_REPO`'s
   `build-signed-release.yml` with `component=ultraleap`, follows the run it
   dispatched (never "the newest"), re-dispatches once if displaced, checks that the
@@ -136,9 +140,14 @@ What this repository provides for it:
 - `release.yml` runs that script only when a repository **variable** `DXR_SIGN_REPO`
   is set.
 
-Provider-side work that does not exist yet: the signing provider must learn the
-`ultraleap` component, and its runner needs the Ultraleap SDK header (`LEAPSDK_DIR`)
-because the signed build compiles the DLL.
+The signing provider knows the `ultraleap` component: its runner has the Ultraleap SDK
+header (`LEAPSDK_DIR`, the header only) because the signed build compiles the DLL, and
+it fails closed unless the DLL, the uninstaller and the installer are validly signed.
+Its build stamps no run number, so the signed installer is
+`DisplayXRUltraleapSetup-<version>.0.exe`. No self-hosted `ultraleap-sdk` runner exists,
+so `release.yml`'s unsigned `windows` job is skipped (repository variable
+`ULTRALEAP_SDK_RUNNER`), the release is created without an installer, and
+`/dxr-release ultraleap <tag>` in displayxr-runtime attaches the signed one.
 
 ## Linux and macOS (experimental)
 

@@ -37,6 +37,8 @@
 ;
 ; Exit codes: 0 ok, 2 user abort, 3 installed runtime older than the minimum
 ; (no /FORCE).
+; (The INNER pass of a signed build is not an installer anyone runs; it exits 2
+; by design after writing the uninstaller.)
 
 ;--------------------------------
 ; Build-time definitions (from installer/CMakeLists.txt):
@@ -92,19 +94,36 @@
 !define LAYER_DISABLE_ENV "DISABLE_XR_APILAYER_ULTRALEAP_HAND_TRACKING_1"
 
 ;--------------------------------
-; Code signing (empty SIGN_CMD = unsigned build).
-!ifdef SIGN_CMD
-	!if "${SIGN_CMD}" != ""
-		!finalize '${SIGN_CMD} "%1"'
-		!uninstfinalize '${SIGN_CMD} "%1"'
+; Code signing (empty SIGN_CMD = unsigned build). No secret lives here. The
+; installer .exe is signed via !finalize; the UNINSTALLER via a two-pass build:
+; compile an INNER installer whose only job is to write the uninstaller to
+; %TEMP%, run it, sign that file, and File-include it in the real pass.
+; !uninstfinalize is not used: it leaves a dangling certificate table on a
+; small uninstaller. Same recipe as the runtime, the Leia SR plug-in and the
+; Leia conversion provider.
+!ifndef INNER
+	!ifdef SIGN_CMD
+		!if "${SIGN_CMD}" != ""
+			!finalize '${SIGN_CMD} "%1"'
+			!makensis '-DINNER "-DVERSION=${VERSION}" "-DVERSION_MAJOR=${VERSION_MAJOR}" "-DVERSION_MINOR=${VERSION_MINOR}" "-DVERSION_PATCH=${VERSION_PATCH}" "-DBUILD_NUM=${BUILD_NUM}" "-DRUNTIME_PIN=${RUNTIME_PIN}" "-DRUNTIME_MIN=${RUNTIME_MIN}" "-DRUNTIME_MAX=${RUNTIME_MAX}" "-DBIN_DIR=${BIN_DIR}" "-DSOURCE_DIR=${SOURCE_DIR}" "-DOUTPUT_DIR=${OUTPUT_DIR}" "-DALLOWLIST_NSH=${ALLOWLIST_NSH}" "${__FILE__}"' = 0
+			; .onInit of the INNER build writes the uninstaller, then Quit (exit 2).
+			!system '"$%TEMP%\DisplayXRUltraleap_inner.exe"' = 2
+			!system '${SIGN_CMD} "$%TEMP%\DisplayXRUltraleap_Uninstall.exe"' = 0
+			!define USE_PRESIGNED_UNINST
+		!endif
 	!endif
 !endif
 
 Name "DisplayXR Ultraleap Hands ${VERSION}"
-OutFile "${OUTPUT_DIR}\DisplayXRUltraleapSetup-${VERSION}.${BUILD_NUM}.exe"
+!ifdef INNER
+	OutFile "$%TEMP%\DisplayXRUltraleap_inner.exe"
+	RequestExecutionLevel user
+!else
+	OutFile "${OUTPUT_DIR}\DisplayXRUltraleapSetup-${VERSION}.${BUILD_NUM}.exe"
+	RequestExecutionLevel admin
+!endif
 InstallDir "$PROGRAMFILES64\DisplayXR\Plugins\Ultraleap"
 InstallDirRegKey HKLM "${OWN_KEY}" "InstallPath"
-RequestExecutionLevel admin
 ShowInstDetails show
 ShowUninstDetails show
 ; A silent install must never skip a locked file and exit 0.
@@ -333,7 +352,11 @@ Section "Ultraleap hands provider" SecProvider
 	WriteRegStr HKLM "${OWN_KEY}" "RuntimeMin"  "${RUNTIME_MIN}"
 	WriteRegStr HKLM "${OWN_KEY}" "RuntimeVerifiedMax" "${RUNTIME_MAX}"
 
+!ifdef USE_PRESIGNED_UNINST
+	File "/oname=Uninstall.exe" "$%TEMP%\DisplayXRUltraleap_Uninstall.exe"
+!else
 	WriteUninstaller "$INSTDIR\Uninstall.exe"
+!endif
 	WriteRegStr   HKLM "${ARP_KEY}" "DisplayName"          "DisplayXR Ultraleap Hands"
 	WriteRegStr   HKLM "${ARP_KEY}" "UninstallString"      "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr   HKLM "${ARP_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
@@ -394,6 +417,13 @@ Section "Uninstall"
 SectionEnd
 
 Function .onInit
+!ifdef INNER
+	; Inner pass only (signed builds): write the uninstaller to %TEMP% - the
+	; file that gets signed and File-included by the real pass - then stop.
+	SetSilent silent
+	WriteUninstaller "$%TEMP%\DisplayXRUltraleap_Uninstall.exe"
+	Quit
+!endif
 	${IfNot} ${RunningX64}
 		MessageBox MB_ICONSTOP "This provider requires 64-bit Windows." /SD IDOK
 		Abort

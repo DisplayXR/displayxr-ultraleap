@@ -125,10 +125,14 @@ marker on the strength of reading code or of a stand-in run.
 
 ## Releasing
 
-Not done yet, and not to be done without the project lead's say-so. Tag `vX.Y.Z` →
-`release.yml` on the self-hosted `ultraleap-sdk` runner → unsigned Windows installer
-on the GitHub release → optional signed replacement (`scripts/sign-release.sh`) →
-optional `versions-bump` dispatch. The runner, the signing component and the runtime's
-`ultraleap` field do not exist yet (`docs/trunk-removal-plan.md`, section B). `main`
-has no ruleset yet: an org admin still has to apply the org ruleset and the
-publish-bot bypass.
+Only with the project lead's say-so, through `/dxr-release ultraleap vX.Y.Z` in
+displayxr-runtime (marker commit + tag). Tag → `release.yml`: `verify` (tag, catalog,
+runtime range) → the GitHub release with the catalog manifest → `versions-bump`
+dispatch (repository variable `DXR_VERSIONS_BUMP`). The skill then dispatches the
+signing provider's `ultraleap` component, which rebuilds the tag with LeapC.h and
+attaches the signed `DisplayXRUltraleapSetup-<version>.0.exe`. The unsigned `windows`
+job needs the self-hosted `ultraleap-sdk` runner, which does not exist, so it is
+skipped (repository variable `ULTRALEAP_SDK_RUNNER`). Before tagging, set the catalog's
+`recommended` and `windows.version` (and `windows.file`) to the new version: `verify`
+fails otherwise. `project(VERSION)` follows the tag in both builds. `main` has no ruleset yet: an org admin still has
+to apply the org ruleset and the publish-bot bypass.
