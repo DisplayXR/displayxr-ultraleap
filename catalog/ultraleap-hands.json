@@ -115,10 +115,10 @@
    "0": "ok",
    "3": "installed runtime is older than runtime_range.min (pass /FORCE to override)"
   },
-  "status": "supported platform; installer script compiles; never built with the real SDK header, never run"
+  "status": "preview: v0.1.0 released, signed; run on hardware (load, presence, loss/return, install); real-hand tracking not yet checked by a person"
  },
  "platforms": {
-  "windows": "supported (the only platform of the first release)",
+  "windows": "supported (the only released platform)",
   "linux": "experimental: build files kept, CI compile-check only, no release asset",
   "macos": "experimental: build files kept, CI compile-check only, no release asset"
  }

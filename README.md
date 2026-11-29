@@ -18,9 +18,11 @@ environment knobs became settings, and it owns the advice about Ultraleap's Open
 layer. This repository also serves as a worked example of an out-of-tree input
 provider that wraps a vendor SDK ([`docs/template-notes.md`](docs/template-notes.md)).
 
-> **State: prepared, not validated on hardware.** Nothing here has run against the
-> real Ultraleap software or a camera. No release has been made. See
-> [What has and has not been verified](#what-has-and-has-not-been-verified).
+> **State: preview.** [v0.1.0](../../releases/tag/v0.1.0) is released (signed, opt-in,
+> Windows only, runtime 2.70.12). It has run on hardware with the real Ultraleap
+> software and a camera attached (load, device presence, loss and return, install);
+> hand tracking with real hands in front of the camera has not yet been checked by a
+> person. See [What has and has not been verified](#what-has-and-has-not-been-verified).
 
 ## Prerequisites
 
@@ -132,7 +134,9 @@ variables still work for one release, with a warning.
 `HKLM\Software\DisplayXR\InputProviders\ultraleap`. It installs nothing of
 Ultraleap's. It stops if the installed runtime is older than the range and tells you
 if the Ultraleap software or its OpenXR layer needs attention. Details:
-[docs/packaging.md](docs/packaging.md). No installer has been released yet.
+[docs/packaging.md](docs/packaging.md). Releases: [v0.1.0](../../releases/tag/v0.1.0)
+(signed). The installer does not restart `displayxr-service`: restart the service after
+installing, and quit it before upgrading or uninstalling (it holds the DLL loaded).
 
 ## The Ultraleap OpenXR layer caveat
 
@@ -192,16 +196,30 @@ Windows runners, all **without** the Ultraleap SDK, against the in-repo stand-in
 See the latest [`build` run](../../actions/workflows/build.yml) for the current state
 of each job.
 
-Not verified — everything that needs the real Ultraleap software, or a camera:
+Checked on hardware (2026-11-28, Windows, Ultraleap tracking software + SDK, camera
+attached, runtime 2.70.12, the v0.1.0 sources):
 
-- a build against the real, current `LeapC.h`, and binding the real `LeapC.dll`
-  (entry-point names, calling convention, struct layouts as the provider reads them);
-- the default location the provider looks in for `LeapC.dll`;
-- tracking: hands, pinch / grab, presence on plug and unplug, the idle watchdog;
-- the installer and uninstaller actually running;
-- the `sdk-windows` and `release` jobs (need a self-hosted runner with the SDK); the
-  signing script (no provider was contacted);
-- the catalog entry (a draft in a schema the catalog does not have yet).
+- a build against the real `LeapC.h`; the real `LeapC.dll` binds and a connection
+  opens; the device reports PRESENT and the tracking mode is read;
+- `displayxr-cli input list` shows the provider active; `selftest` passes with both
+  Ultraleap hands in the hand roles;
+- device loss and return (USB device disabled and re-enabled, standing in for an
+  unplug): presence goes ABSENT, the hand roles fall back to keyboard/mouse, and come
+  back on return, with no errors and the app responding;
+- the installer: refuses an out-of-range runtime (exit 3, nothing installed) and
+  installs, registers and allowlists on 2.70.12.
+
+Release builds are made by the signing provider against Ultraleap's published
+`LeapC.h` (the copy in Ultraleap's Apache-2.0 UnityPlugin repository); the DLL,
+uninstaller and installer are Authenticode-signed.
+
+Not verified yet:
+
+- tracking with real hands: hands, pinch / grab, and hands staying registered while
+  the view moves with WASD / mouse-look;
+- a physical unplug (only the USB device disable above);
+- the idle watchdog with a real consumer over a long session;
+- the installer restarting a running service (it does not; see Install).
 
 The checklist for the Windows box with the hardware is
 [docs/windows-validation.md](docs/windows-validation.md).
