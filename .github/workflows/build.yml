@@ -19,6 +19,9 @@
 #   windows   stand-in build with MSVC; unit tests; one export; no LeapC import;
 #             LOAD through the pinned runtime with an installed-style layout
 #   nsis      the installer script compiles (placeholder payload)
+#   nsis-signed  the SIGNED path of the script on Windows with a no-op signer:
+#             the INNER pass runs, writes the uninstaller, and the signer is
+#             called on the uninstaller and on the installer (two-pass)
 #
 # A green run means "the sources build against the pinned runtime, the provider
 # loads through that runtime's loader, and the no-Ultraleap state behaves".
@@ -327,6 +330,43 @@ jobs:
             installer/DisplayXRUltraleapInstaller.nsi
           ls -l "$w/out"
           test -f "$w/out/DisplayXRUltraleapSetup-0.0.0.0.exe"
+
+  nsis-signed:
+    name: installer signing path (two-pass, no-op signer)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with SIGN_CMD set to a recording no-op signer
+        shell: pwsh
+        run: |
+          # The signing provider builds with a real SIGN_CMD; nothing on a hosted
+          # runner can sign. This runs the same NSIS path with a signer that only
+          # records what it was asked to sign, so a broken INNER pass or a missing
+          # uninstaller signature shows up here instead of on the signing box.
+          $w = Join-Path $env:RUNNER_TEMP 'nsis-signed'
+          New-Item -ItemType Directory -Force "$w\bin\plugins", "$w\out" | Out-Null
+          Set-Content "$w\bin\plugins\DisplayXR-Ultraleap.dll" 'placeholder - not a DLL'
+          $log = Join-Path $w 'signed.txt'
+          $signer = Join-Path $w 'fakesign.cmd'
+          Set-Content $signer "@echo %~1>>`"$log`"" -Encoding ascii
+          Remove-Item "$env:TEMP\DisplayXRUltraleap_Uninstall.exe", "$env:TEMP\DisplayXRUltraleap_inner.exe" -ErrorAction SilentlyContinue
+          cmake "-DDLL=$w\bin\plugins\DisplayXR-Ultraleap.dll" -DVERSION=0.0.0 "-DOUT=$w\Allowlist.nsh" -P installer/gen_allowlist_nsh.cmake
+          if ($LASTEXITCODE -ne 0) { throw "allowlist generation failed" }
+          $c = Get-Content catalog/ultraleap-hands.json -Raw | ConvertFrom-Json
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { throw "NSIS not found at $makensis" }
+          & $makensis /V3 /DVERSION=0.0.0 /DVERSION_MAJOR=0 /DVERSION_MINOR=0 /DVERSION_PATCH=0 /DBUILD_NUM=0 `
+            "/DRUNTIME_PIN=$($env:RUNTIME_REF.TrimStart('v'))" "/DRUNTIME_MIN=$($c.runtime_range.min)" "/DRUNTIME_MAX=$($c.runtime_range.verified_max)" `
+            "/DBIN_DIR=$w\bin" "/DSOURCE_DIR=$PWD" "/DOUTPUT_DIR=$w\out" "/DALLOWLIST_NSH=$w\Allowlist.nsh" "/DSIGN_CMD=$signer" `
+            installer/DisplayXRUltraleapInstaller.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+          $setup = "$w\out\DisplayXRUltraleapSetup-0.0.0.0.exe"
+          if (-not (Test-Path $setup)) { throw "no installer produced" }
+          if (-not (Test-Path "$env:TEMP\DisplayXRUltraleap_Uninstall.exe")) { throw "the INNER pass wrote no uninstaller" }
+          $signed = @(Get-Content $log)
+          Write-Host "signer was called on:"; $signed | ForEach-Object { Write-Host "  $_" }
+          if (-not ($signed -match 'DisplayXRUltraleap_Uninstall\.exe$')) { throw "the uninstaller was not signed" }
+          if (-not ($signed -match '\.exe$' | Where-Object { $_ -notmatch 'DisplayXRUltraleap_Uninstall' })) { throw "the installer was not signed (!finalize)" }
 
   sdk-windows:
     name: windows (REAL SDK header, self-hosted)
