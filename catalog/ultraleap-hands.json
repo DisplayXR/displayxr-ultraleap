@@ -116,7 +116,7 @@
    "3": "installed runtime is older than runtime_range.min (pass /FORCE to override)",
    "6": "the provider DLL is in use by a running program (an OpenXR app): close DisplayXR apps and run again; nothing was changed. Also the uninstaller's code for the same case"
   },
-  "status": "preview: v0.1.0 released, signed; run on hardware (load, presence, loss/return, install); real-hand tracking not yet checked by a person"
+  "status": "preview: v0.1.1 released, signed; installer service restart verified on hardware; real-hand tracking not yet checked by a person"
  },
  "platforms": {
   "windows": "supported (the only released platform)",
