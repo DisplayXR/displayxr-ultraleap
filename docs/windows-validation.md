@@ -138,8 +138,16 @@ the Leia SR plug-in 2.23.4 (the LeiaSR Platform is installed, with its own
       installs with the notice. Check the format of
       `HKLM\Software\DisplayXR\Runtime\Version` that the comparison reads.
 - [ ] Without the Ultraleap software: the installer says so and still installs.
-- [ ] Upgrade over itself while `displayxr-service.exe` is running: the DLL is
-      released (Restart Manager) and the service comes back non-elevated.
+- [ ] Upgrade over v0.1.0 while `displayxr-service.exe` is running and no app is
+      open: the service is stopped, the DLL replaced, and the service comes back
+      at medium integrity (a new PID; `InputProviders\ultraleap` `Version` reads the new
+      version). v0.1.0 did not do this (it is the v0.1.1 fix).
+- [ ] The same with an OpenXR app holding the DLL: interactive, a Retry / Cancel
+      prompt naming it (Cancel = exit 6, nothing changed, service back); `/S`,
+      exit code 6 after ~10 s, `LastInstallBlockers` written, service back.
+- [ ] Uninstall while the service is running: DLL and rows gone, service back
+      without the provider. With an app holding the DLL: exit 6, nothing removed.
+- [ ] `/S /NOSTART`: installs, the service stays stopped.
 - [ ] Uninstall removes exactly its rows and files, with and without the runtime
       installed. *Run 1: with the runtime installed, PASS.*
 - [x] Layer handling (#9). *Run 1:*
