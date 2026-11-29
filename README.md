@@ -134,8 +134,8 @@ variables still work for one release, with a warning.
 `HKLM\Software\DisplayXR\InputProviders\ultraleap`. It installs nothing of
 Ultraleap's. It stops if the installed runtime is older than the range and tells you
 if the Ultraleap software or its OpenXR layer needs attention. Details:
-[docs/packaging.md](docs/packaging.md). Releases: [v0.1.0](../../releases/tag/v0.1.0)
-(signed).
+[docs/packaging.md](docs/packaging.md). Releases: [v0.1.1](../../releases/tag/v0.1.1)
+(signed; installer restarts the service), [v0.1.0](../../releases/tag/v0.1.0) (signed).
 
 Upgrading and uninstalling (from v0.1.1): the DLL is loaded by `displayxr-service`
 and by every running OpenXR app. The installer and the uninstaller stop the service if
