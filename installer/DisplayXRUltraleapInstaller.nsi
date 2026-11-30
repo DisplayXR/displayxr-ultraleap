@@ -140,6 +140,13 @@ AllowSkipFiles off
 !include "${ALLOWLIST_NSH}"
 
 !define MUI_ABORTWARNING
+!define MUI_ICON   "${SOURCE_DIR}\installer\assets\displayxr-hands.ico"
+!define MUI_UNICON "${SOURCE_DIR}\installer\assets\displayxr-hands_uninstall.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${SOURCE_DIR}\installer\assets\nsis_header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP   "${SOURCE_DIR}\installer\assets\nsis_welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SOURCE_DIR}\installer\assets\nsis_welcome.bmp"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${SOURCE_DIR}\LICENSE"
@@ -430,6 +437,8 @@ Section "Ultraleap hands provider" SecProvider
 
 	SetOutPath "$INSTDIR"
 	File "${BIN_DIR}\plugins\${PROVIDER_DLL}"
+	; Apps & Features icon: the provider DLL carries no icon resource.
+	File "/oname=displayxr-hands.ico" "${SOURCE_DIR}\installer\assets\displayxr-hands.ico"
 	DeleteRegValue HKLM "${OWN_KEY}" "LastInstallBlockers"
 
 	; --- The Ultraleap tracking software: looked for, never installed, never
@@ -481,6 +490,7 @@ Section "Ultraleap hands provider" SecProvider
 	WriteRegStr   HKLM "${ARP_KEY}" "DisplayName"          "DisplayXR Ultraleap Hands"
 	WriteRegStr   HKLM "${ARP_KEY}" "UninstallString"      "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr   HKLM "${ARP_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
+	WriteRegStr   HKLM "${ARP_KEY}" "DisplayIcon"          "$INSTDIR\displayxr-hands.ico"
 	WriteRegStr   HKLM "${ARP_KEY}" "Publisher"            "The DisplayXR Project"
 	WriteRegStr   HKLM "${ARP_KEY}" "DisplayVersion"       "${VERSION}"
 	WriteRegDWORD HKLM "${ARP_KEY}" "NoModify" 1
@@ -523,6 +533,7 @@ Section "Uninstall"
 		Delete /REBOOTOK "$INSTDIR\${PROVIDER_DLL}"
 		DetailPrint "${PROVIDER_DLL} was opened again by a program; it is removed at the next restart of Windows."
 	${EndIf}
+	Delete "$INSTDIR\displayxr-hands.ico"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
 	RMDir "$PROGRAMFILES64\DisplayXR\Plugins"
