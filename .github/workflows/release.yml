@@ -50,7 +50,7 @@ permissions:
 
 env:
   # MUST equal DXR_RUNTIME_GIT_TAG in CMakeLists.txt (checked below).
-  RUNTIME_REF: v2.70.12
+  RUNTIME_REF: v2.71.0
 
 jobs:
   verify:
