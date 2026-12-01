@@ -117,7 +117,7 @@
 	!endif
 !endif
 
-Name "DisplayXR Ultraleap Hands ${VERSION}"
+Name "DXR Ultraleap Hands ${VERSION}"
 !ifdef INNER
 	OutFile "$%TEMP%\DisplayXRUltraleap_inner.exe"
 	RequestExecutionLevel user
@@ -327,7 +327,7 @@ Function ${UN}UlReleaseDll
 	${If} $R1 == ""
 		StrCpy $R1 "(the program could not be identified)"
 	${EndIf}
-	MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "The DisplayXR Ultraleap provider is loaded by a running program, so it cannot be replaced or removed:$\r$\n$\r$\n$R1$\r$\n$\r$\nClose your DisplayXR / OpenXR apps (for example the DisplayXR Browser), then click Retry.$\r$\nCancel stops here; nothing has been changed." /SD IDCANCEL IDRETRY release_again
+	MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "DXR Ultraleap Hands is loaded by a running program, so it cannot be replaced or removed:$\r$\n$\r$\n$R1$\r$\n$\r$\nClose your DisplayXR / OpenXR apps (for example the DXR Browser), then click Retry.$\r$\nCancel stops here; nothing has been changed." /SD IDCANCEL IDRETRY release_again
 	StrCpy $R0 "0"
 	release_done:
 	Pop $2
@@ -412,7 +412,7 @@ Function UlCheckImplicitLayer
 		WriteRegDWORD HKLM "${LAYER_KEY}" "$R9" 1
 		WriteRegStr HKLM "${OWN_KEY}" "DisabledUltraleapLayer" "$R9"
 		DetailPrint "Turned Ultraleap's OpenXR layer off (restored on uninstall). OpenXR apps"
-		DetailPrint "already running (for example the DisplayXR Browser) keep it until restarted."
+		DetailPrint "already running (for example the DXR Browser) keep it until restarted."
 	${Else}
 		DetailPrint "Left Ultraleap's OpenXR layer on (/LAYER=keep, or not the active runtime)."
 		DetailPrint "For a Leap on the desk: set ${LAYER_DISABLE_ENV}=1 in the user"
@@ -459,7 +459,7 @@ Section "Ultraleap hands provider" SecProvider
 
 	; --- Registration row (the runtime's public contract; ours alone) ---
 	WriteRegStr   HKLM "${PROVIDER_KEY}" "Binary"      "$INSTDIR\${PROVIDER_DLL}"
-	WriteRegStr   HKLM "${PROVIDER_KEY}" "DisplayName" "Ultraleap Hand Tracking (controller emulation)"
+	WriteRegStr   HKLM "${PROVIDER_KEY}" "DisplayName" "DXR Ultraleap Hands (controller emulation)"
 	WriteRegStr   HKLM "${PROVIDER_KEY}" "Vendor"      "DisplayXR"
 	WriteRegDWORD HKLM "${PROVIDER_KEY}" "ProbeOrder"  ${PROBE_ORDER}
 	WriteRegStr   HKLM "${PROVIDER_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
@@ -487,7 +487,7 @@ Section "Ultraleap hands provider" SecProvider
 !else
 	WriteUninstaller "$INSTDIR\Uninstall.exe"
 !endif
-	WriteRegStr   HKLM "${ARP_KEY}" "DisplayName"          "DisplayXR Ultraleap Hands"
+	WriteRegStr   HKLM "${ARP_KEY}" "DisplayName"          "DXR Ultraleap Hands"
 	WriteRegStr   HKLM "${ARP_KEY}" "UninstallString"      "$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr   HKLM "${ARP_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
 	WriteRegStr   HKLM "${ARP_KEY}" "DisplayIcon"          "$INSTDIR\displayxr-hands.ico"
@@ -646,14 +646,14 @@ Function .onInit
 		${VersionCompare} "$R6" "${RUNTIME_MIN}" $R7
 		${If} $R7 == 2
 		${AndIf} $Force != "1"
-			MessageBox MB_ICONSTOP|MB_OK "This build of the DisplayXR Ultraleap provider needs DisplayXR Runtime ${RUNTIME_MIN} or newer.$\r$\n$\r$\nThis machine has runtime $R2. Update the runtime, then run this installer again.$\r$\n$\r$\n(/FORCE installs anyway - for developers.)" /SD IDOK
+			MessageBox MB_ICONSTOP|MB_OK "This build of DXR Ultraleap Hands needs DisplayXR Runtime ${RUNTIME_MIN} or newer.$\r$\n$\r$\nThis machine has runtime $R2. Update the runtime, then run this installer again.$\r$\n$\r$\n(/FORCE installs anyway - for developers.)" /SD IDOK
 			SetErrorLevel 3
 			Quit
 		${EndIf}
 		${VersionCompare} "$R6" "${RUNTIME_MAX}" $R7
 		${If} $R7 == 1
 			; Newer than this build was verified for: not known bad. Say so, go on.
-			MessageBox MB_ICONINFORMATION|MB_OK "DisplayXR Runtime $R2 is newer than the releases this build of the Ultraleap provider was verified for (${RUNTIME_MIN} to ${RUNTIME_MAX}).$\r$\n$\r$\nIt will be installed. If hand tracking misbehaves, install the newest DisplayXR Ultraleap release." /SD IDOK
+			MessageBox MB_ICONINFORMATION|MB_OK "DisplayXR Runtime $R2 is newer than the releases this build of the Ultraleap provider was verified for (${RUNTIME_MIN} to ${RUNTIME_MAX}).$\r$\n$\r$\nIt will be installed. If hand tracking misbehaves, install the newest DXR Ultraleap Hands release." /SD IDOK
 		${EndIf}
 	${EndIf}
 FunctionEnd
@@ -664,9 +664,9 @@ Function un.onInit
 FunctionEnd
 
 VIProductVersion "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}.0"
-VIAddVersionKey "ProductName" "DisplayXR Ultraleap Hands"
+VIAddVersionKey "ProductName" "DXR Ultraleap Hands"
 VIAddVersionKey "CompanyName" "The DisplayXR Project"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 The DisplayXR Project"
-VIAddVersionKey "FileDescription" "DisplayXR Ultraleap Hands Input Provider Installer"
+VIAddVersionKey "FileDescription" "DXR Ultraleap Hands Installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"

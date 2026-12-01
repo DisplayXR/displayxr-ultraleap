@@ -75,7 +75,7 @@ echo "Built: $bin"
 
 if [ -n "$devdir" ]; then
 	mkdir -p "$devdir"
-	name="Ultraleap Hand Tracking (controller emulation)"
+	name="DXR Ultraleap Hands (controller emulation)"
 	ver=dev
 	if [ "$stub" = ON ]; then
 		name="Ultraleap (LeapC STUB CHECK - not a real provider)"

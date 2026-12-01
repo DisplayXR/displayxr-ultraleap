@@ -18,7 +18,7 @@
   "platforms"
  ],
  "component": "ultraleap",
- "title": "Ultraleap hands",
+ "title": "DXR Ultraleap Hands",
  "summary": "Hand tracking from an Ultraleap / Leap Motion camera as OpenXR controllers and XR_EXT_hand_tracking joints.",
  "kind": "input_provider",
  "id": "ultraleap",
