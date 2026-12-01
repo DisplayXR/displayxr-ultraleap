@@ -22,7 +22,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(
     DisplayXR-Ultraleap
-    VERSION 0.1.1
+    VERSION 0.2.0
     LANGUAGES C CXX
     DESCRIPTION "DisplayXR Ultraleap hands input-provider plug-in"
 )
