@@ -243,7 +243,7 @@ static struct xrt_input_plugin_iface g_ul_iface = {
     .reserved_0 = 0,
 
     .id = "ultraleap",
-    .display_name = "Ultraleap Hand Tracking (controller emulation)",
+    .display_name = "DXR Ultraleap Hands (controller emulation)",
     .vendor = "DisplayXR",
     .version = NULL,
 

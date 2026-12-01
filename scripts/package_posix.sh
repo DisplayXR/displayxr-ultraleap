@@ -56,7 +56,7 @@ cat > "$tmp" <<JSON
     "file_format_version": "1.0",
     "plugin": {
         "id":           "ultraleap",
-        "display_name": "Ultraleap Hand Tracking (controller emulation)",
+        "display_name": "DXR Ultraleap Hands (controller emulation)",
         "vendor":       "DisplayXR",
         "version":      "$ver",
         "binary_path":  "$dest/DisplayXR-Ultraleap.so",
