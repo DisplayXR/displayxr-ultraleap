@@ -54,7 +54,7 @@ concurrency:
 
 env:
   # MUST equal DXR_RUNTIME_GIT_TAG in CMakeLists.txt (checked in `lint`).
-  RUNTIME_REF: v2.70.12
+  RUNTIME_REF: v2.73.0
 
 jobs:
   lint:
