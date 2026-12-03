@@ -28,7 +28,7 @@ provider that wraps a vendor SDK ([`docs/template-notes.md`](docs/template-notes
 
 To **use** it:
 
-1. A DisplayXR runtime in the verified range — currently **2.70.12 to 2.70.12**
+1. A DisplayXR runtime in the verified range — currently **2.70.13 to 2.73.0**
    ([how the range is determined](docs/trunk-dependencies.md#7-the-rule); the current
    values are in [`catalog/ultraleap-hands.json`](catalog/ultraleap-hands.json)).
 2. The **Ultraleap tracking software** (Gemini / Hyperion) from Ultraleap, with its
@@ -89,7 +89,7 @@ scripts/ci-load-check.sh build-stub
 
 ### The runtime pin and range
 
-`DXR_RUNTIME_GIT_TAG` in `CMakeLists.txt` (currently `v2.70.12`) is the runtime release
+`DXR_RUNTIME_GIT_TAG` in `CMakeLists.txt` (currently `v2.73.0`) is the runtime release
 the provider is built at; `RUNTIME_REF` in the workflows repeats it and CI fails when
 they differ. A binary built there is valid on every runtime release whose shared
 headers are identical to that tag's. `scripts/runtime_range.py` computes that range
