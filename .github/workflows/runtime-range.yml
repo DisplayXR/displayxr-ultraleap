@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
 
 env:
-  RUNTIME_REF: v2.70.12
+  RUNTIME_REF: v2.73.1
 
 jobs:
   range:
