@@ -33,7 +33,7 @@
   "provider_device": "unversioned (raw struct xrt_device, runtime ADR-063) - the reason for runtime_range"
  },
  "requires": {
-  "runtime": ">=2.70.13"
+  "runtime": ">=2.74.0"
  },
  "runtime_range": {
   "build": "2.74.0",
