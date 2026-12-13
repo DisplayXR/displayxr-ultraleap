@@ -319,9 +319,9 @@ ul_set_presence(struct ul_hub *hub, enum xrt_input_provider_presence presence)
 //!
 //! NOT from update_inputs: xrSyncActions calls update_inputs on every
 //! device of every session (oxr_action_sync_data), so counting it kept the
-//! connection open — and the Ultraleap service tracking at ~90% of a core —
+//! connection open — and the Ultraleap service running its tracking model —
 //! in every DisplayXR app, hands or not. An open LeapC connection is what
-//! costs: with none, the service idles at ~4% with the device plugged in.
+//! costs: with none, the service idles even with the device plugged in.
 static inline void
 ul_mark_activity(struct ul_hub *hub)
 {
