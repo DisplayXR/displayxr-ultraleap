@@ -35,7 +35,9 @@ To **use** it:
    tracking service running. It is not included and not downloaded for you. The
    provider finds it at run time; without it the provider still loads, reports its
    hardware absent, and the runtime keeps its keyboard/mouse controllers — and it
-   starts working by itself once the software is installed.
+   starts working by itself once the software is installed. The `UltraleapTracking`
+   service belongs to Ultraleap's installer, which sets it to start automatically.
+   Neither this provider nor any DisplayXR installer starts, stops or reconfigures it.
 3. A supported Ultraleap / Leap Motion camera, on the desk facing up.
 4. Read [the layer caveat](#the-ultraleap-openxr-layer-caveat) below.
 
@@ -110,6 +112,16 @@ displayxr-cli selftest
 ```
 
 Use a `displayxr-cli` from a runtime release inside the range.
+
+**On a development box**, consider setting the `UltraleapTracking` service to Manual.
+With a camera plugged in, the service keeps a CPU core busy even when no app is
+connected. Start it around hand-tracking work, from an elevated PowerShell:
+
+```powershell
+Set-Service UltraleapTracking -StartupType Manual   # once
+Start-Service UltraleapTracking                     # before using hands
+Stop-Service UltraleapTracking                      # when done
+```
 
 ## Settings
 
