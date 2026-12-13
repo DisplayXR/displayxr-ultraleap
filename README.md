@@ -35,9 +35,7 @@ To **use** it:
    tracking service running. It is not included and not downloaded for you. The
    provider finds it at run time; without it the provider still loads, reports its
    hardware absent, and the runtime keeps its keyboard/mouse controllers — and it
-   starts working by itself once the software is installed. The `UltraleapTracking`
-   service belongs to Ultraleap's installer, which sets it to start automatically.
-   Neither this provider nor any DisplayXR installer starts, stops or reconfigures it.
+   starts working by itself once the software is installed.
 3. A supported Ultraleap / Leap Motion camera, on the desk facing up.
 4. Read [the layer caveat](#the-ultraleap-openxr-layer-caveat) below.
 
