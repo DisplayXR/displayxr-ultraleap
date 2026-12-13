@@ -311,11 +311,17 @@ ul_set_presence(struct ul_hub *hub, enum xrt_input_provider_presence presence)
 }
 
 //! #941: an XR consumer touched this provider — keep (or revive) the
-//! LeapC connection. Called from update_inputs / get_tracked_pose /
-//! get_hand_tracking, i.e. both the controller-emulation and the
-//! hand-joint paths count as activity (begin/end_feature deliberately
-//! does NOT gate this — controllers never begin the hand-tracking
-//! feature and must keep tracking alive on their own).
+//! LeapC connection. Called from get_tracked_pose / get_hand_tracking,
+//! i.e. both the controller-emulation (grip/aim pose) and the hand-joint
+//! paths count as activity (begin/end_feature deliberately does NOT gate
+//! this — controllers never begin the hand-tracking feature and must keep
+//! tracking alive on their own).
+//!
+//! NOT from update_inputs: xrSyncActions calls update_inputs on every
+//! device of every session (oxr_action_sync_data), so counting it kept the
+//! connection open — and the Ultraleap service tracking at ~90% of a core —
+//! in every DisplayXR app, hands or not. An open LeapC connection is what
+//! costs: with none, the service idles at ~4% with the device plugged in.
 static inline void
 ul_mark_activity(struct ul_hub *hub)
 {
@@ -1202,7 +1208,7 @@ ul_device_update_inputs(struct xrt_device *xdev)
 	struct ul_device *dev = ul_device(xdev);
 	int64_t now = (int64_t)os_monotonic_get_ns();
 
-	ul_mark_activity(dev->hub); // #941
+	// No ul_mark_activity here: see its comment (#941).
 
 	os_mutex_lock(&dev->hub->mutex);
 	bool tracked = dev->tracked;
