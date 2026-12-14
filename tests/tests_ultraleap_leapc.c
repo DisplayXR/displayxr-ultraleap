@@ -16,6 +16,26 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+//! Can @p path be opened for writing right now? A mapped DLL cannot.
+static bool
+writable_now(const char *path)
+{
+	HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+	                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (h == INVALID_HANDLE_VALUE) {
+		return false;
+	}
+	CloseHandle(h);
+	return true;
+}
+#endif
+
 static int g_failed = 0;
 
 #define CHECK(COND)                                                                                                    \
@@ -30,6 +50,14 @@ int
 main(void)
 {
 	char detail[2048];
+
+#ifdef _WIN32
+	// #46: copies go to a scratch folder next to the test binary's stand-in,
+	// and are made even though CI runners are elevated.
+	char copy_root[1024];
+	snprintf(copy_root, sizeof(copy_root), "%s\\private-copy-test", UL_TEST_STUB_DIR);
+	ul_leapc_test_override_private_copy(copy_root, true);
+#endif
 
 	// Nothing tried yet.
 	CHECK(ul_leapc_state_get() == UL_LEAPC_NOT_TRIED);
@@ -75,6 +103,31 @@ main(void)
 		api->CloseConnection(conn);
 		api->DestroyConnection(conn);
 	}
+
+#ifdef _WIN32
+	// #46: what is mapped is the private copy, not the original - so the
+	// original can still be opened for writing (an installer could replace
+	// it), while the mapped copy cannot (proves the check itself bites).
+	CHECK(strstr(detail, "private copy") != NULL);
+	CHECK(strstr(detail, "private-copy-test") != NULL);
+	CHECK(writable_now(UL_TEST_STUB_LIB));
+	// The detail line reads "... (mapped from a private copy, <path>, so ...".
+	const char *start = strstr(detail, "private copy, ");
+	const char *end = start != NULL ? strstr(start, ", so ") : NULL;
+	char copy_path[1024];
+	CHECK(start != NULL && end != NULL);
+	if (start != NULL && end != NULL) {
+		start += strlen("private copy, ");
+		const size_t len = (size_t)(end - start);
+		CHECK(len < sizeof(copy_path));
+		if (len < sizeof(copy_path)) {
+			memcpy(copy_path, start, len);
+			copy_path[len] = '\0';
+			printf("copy      : %s\n", copy_path);
+			CHECK(!writable_now(copy_path));
+		}
+	}
+#endif
 
 	// Loaded is sticky: a later call with a bad path changes nothing.
 	CHECK(ul_leapc_load("/nonexistent", detail, sizeof(detail)) == UL_LEAPC_LOADED);

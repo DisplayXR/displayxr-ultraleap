@@ -48,6 +48,11 @@ typedef void *ul_lib_t;
 static struct ul_leapc g_api;
 static enum ul_leapc_state g_state = UL_LEAPC_NOT_TRIED;
 
+//! What try_path last mapped, when it was not the original (#46), and why
+//! the original was used when a copy was wanted but failed.
+static char g_loaded_copy[UL_PATH_MAX];
+static char g_copy_note[UL_PATH_MAX + 128];
+
 
 /*
  *
@@ -106,6 +111,169 @@ static bool
 is_absolute(const char *p)
 {
 	return (p[0] != '\0' && p[1] == ':') || (p[0] == '\\' && p[1] == '\\');
+}
+
+/*
+ * #46: the private copy. An always-on process (displayxr-service) keeps LeapC
+ * mapped for its whole life, and Windows refuses to overwrite or delete a
+ * mapped image - so Ultraleap's installer stopped at a "file in use" Retry on
+ * its own LeapC.dll whenever DisplayXR was running. Unloading LeapC is not an
+ * option (it owns threads), so the provider maps a per-user copy instead and
+ * leaves the original untouched. LeapC.dll depends only on system and VC++
+ * runtime DLLs, so a copy in another folder loads the same way.
+ */
+
+static char g_copy_root_override[UL_PATH_MAX];
+static bool g_copy_even_when_elevated = false;
+
+//! True when this process runs above the user's integrity level.
+static bool
+process_is_elevated(void)
+{
+	HANDLE token = NULL;
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+		return true; // Unknown: be safe and use the original.
+	}
+	TOKEN_ELEVATION elevation;
+	DWORD size = 0;
+	BOOL ok = GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size);
+	CloseHandle(token);
+	return !ok || elevation.TokenIsElevated != 0;
+}
+
+//! mkdir -p for an absolute wide path; true if it exists afterwards.
+static bool
+make_dirs(wchar_t *path)
+{
+	for (wchar_t *p = path + 3; *p != L'\0'; p++) {
+		if (*p == L'\\' || *p == L'/') {
+			const wchar_t sep = *p;
+			*p = L'\0';
+			CreateDirectoryW(path, NULL);
+			*p = sep;
+		}
+	}
+	CreateDirectoryW(path, NULL);
+	DWORD attr = GetFileAttributesW(path);
+	return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+//! Best effort: remove copies of other LeapC versions under @p root. A copy
+//! another process still has mapped cannot be deleted and simply stays.
+static void
+prune_other_copies(const wchar_t *root, const wchar_t *keep)
+{
+	wchar_t pattern[UL_PATH_MAX];
+	if (_snwprintf_s(pattern, UL_PATH_MAX, _TRUNCATE, L"%ls\\*", root) < 0) {
+		return;
+	}
+	WIN32_FIND_DATAW fd;
+	HANDLE find = FindFirstFileW(pattern, &fd);
+	if (find == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	do {
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 || wcscmp(fd.cFileName, L".") == 0 ||
+		    wcscmp(fd.cFileName, L"..") == 0 || _wcsicmp(fd.cFileName, keep) == 0) {
+			continue;
+		}
+		wchar_t dir[UL_PATH_MAX];
+		wchar_t file[UL_PATH_MAX];
+		if (_snwprintf_s(dir, UL_PATH_MAX, _TRUNCATE, L"%ls\\%ls", root, fd.cFileName) < 0 ||
+		    _snwprintf_s(file, UL_PATH_MAX, _TRUNCATE, L"%ls\\" L"LeapC.dll", dir) < 0) {
+			continue;
+		}
+		DeleteFileW(file);
+		RemoveDirectoryW(dir);
+	} while (FindNextFileW(find, &fd));
+	FindClose(find);
+}
+
+/*!
+ * Make (or reuse) the private copy of @p src and write its path to @p out.
+ * False - load the original - when this process is elevated or anything
+ * fails; @p why then says why (empty when elevated, which is by design).
+ * Copies are keyed by the original's size and last-write time, so an updated
+ * Ultraleap install gets a fresh copy in the next process that loads it.
+ */
+static bool
+private_copy(const char *src, char *out, size_t out_size, char *why, size_t why_size)
+{
+	why[0] = '\0';
+	if (!g_copy_even_when_elevated && process_is_elevated()) {
+		return false;
+	}
+
+	wchar_t wsrc[UL_PATH_MAX];
+	WIN32_FILE_ATTRIBUTE_DATA info;
+	if (!utf8_to_wide(src, wsrc, UL_PATH_MAX) || !GetFileAttributesExW(wsrc, GetFileExInfoStandard, &info)) {
+		snprintf(why, why_size, "cannot read %s", src);
+		return false;
+	}
+
+	wchar_t root[UL_PATH_MAX];
+	if (g_copy_root_override[0] != '\0') {
+		if (!utf8_to_wide(g_copy_root_override, root, UL_PATH_MAX)) {
+			snprintf(why, why_size, "bad copy folder");
+			return false;
+		}
+	} else {
+		wchar_t local[UL_PATH_MAX];
+		DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, UL_PATH_MAX);
+		if (n == 0 || n >= UL_PATH_MAX ||
+		    _snwprintf_s(root, UL_PATH_MAX, _TRUNCATE, L"%ls\\DisplayXR\\LeapC", local) < 0) {
+			snprintf(why, why_size, "no LOCALAPPDATA folder");
+			return false;
+		}
+	}
+
+	wchar_t key[64];
+	wchar_t dir[UL_PATH_MAX];
+	wchar_t dst[UL_PATH_MAX];
+	wchar_t tmp[UL_PATH_MAX];
+	_snwprintf_s(key, 64, _TRUNCATE, L"%08lx%08lx-%08lx%08lx", info.nFileSizeHigh, info.nFileSizeLow,
+	             info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime);
+	if (_snwprintf_s(dir, UL_PATH_MAX, _TRUNCATE, L"%ls\\%ls", root, key) < 0 ||
+	    _snwprintf_s(dst, UL_PATH_MAX, _TRUNCATE, L"%ls\\" L"LeapC.dll", dir) < 0 ||
+	    _snwprintf_s(tmp, UL_PATH_MAX, _TRUNCATE, L"%ls\\LeapC.dll.%lu.tmp", dir, GetCurrentProcessId()) < 0) {
+		snprintf(why, why_size, "copy folder path too long");
+		return false;
+	}
+
+	WIN32_FILE_ATTRIBUTE_DATA have;
+	const bool reuse = GetFileAttributesExW(dst, GetFileExInfoStandard, &have) &&
+	                   have.nFileSizeHigh == info.nFileSizeHigh && have.nFileSizeLow == info.nFileSizeLow;
+	if (!reuse) {
+		if (!make_dirs(dir)) {
+			snprintf(why, why_size, "cannot create the copy folder (error %lu)", GetLastError());
+			return false;
+		}
+		// Copy under a per-process name, then rename into place, so a
+		// process never maps a half-written file and two processes
+		// starting together cannot trip over each other.
+		if (!CopyFileW(wsrc, tmp, FALSE)) {
+			snprintf(why, why_size, "copying it failed (error %lu)", GetLastError());
+			return false;
+		}
+		if (!MoveFileExW(tmp, dst, 0)) {
+			const DWORD err = GetLastError();
+			DeleteFileW(tmp);
+			// Another process put the same copy in place first: fine.
+			if (!GetFileAttributesExW(dst, GetFileExInfoStandard, &have) ||
+			    have.nFileSizeHigh != info.nFileSizeHigh || have.nFileSizeLow != info.nFileSizeLow) {
+				snprintf(why, why_size, "placing the copy failed (error %lu)", err);
+				return false;
+			}
+		}
+	}
+
+	prune_other_copies(root, key);
+
+	if (WideCharToMultiByte(CP_UTF8, 0, dst, -1, out, (int)out_size, NULL, NULL) <= 0) {
+		snprintf(why, why_size, "copy path too long");
+		return false;
+	}
+	return true;
 }
 
 #else
@@ -275,7 +443,29 @@ try_path(const char *path, char *why, size_t why_size)
 	if (path_kind(path) != 1) {
 		return UL_LEAPC_NOT_FOUND;
 	}
-	ul_lib_t lib = lib_open(path);
+	g_loaded_copy[0] = '\0';
+	g_copy_note[0] = '\0';
+	ul_lib_t lib = NULL;
+#ifdef _WIN32
+	// #46: map a private copy so the original stays replaceable.
+	char copy[UL_PATH_MAX];
+	char copy_why[UL_PATH_MAX];
+	if (private_copy(path, copy, sizeof(copy), copy_why, sizeof(copy_why))) {
+		lib = lib_open(copy);
+		if (lib != NULL) {
+			snprintf(g_loaded_copy, sizeof(g_loaded_copy), "%s", copy);
+		} else {
+			snprintf(copy_why, sizeof(copy_why), "the copy at %s did not load (error %lu)", copy,
+			         GetLastError());
+		}
+	}
+	if (lib == NULL && copy_why[0] != '\0') {
+		snprintf(g_copy_note, sizeof(g_copy_note), "%s", copy_why);
+	}
+#endif
+	if (lib == NULL) {
+		lib = lib_open(path);
+	}
 	if (lib == NULL) {
 		snprintf(why, why_size, "%s exists but could not be loaded", path);
 		return UL_LEAPC_INCOMPATIBLE;
@@ -362,13 +552,24 @@ ul_leapc_load(const char *path_setting, char *detail, size_t detail_size)
 		enum ul_leapc_state st = try_path(path, why, sizeof(why));
 		if (st == UL_LEAPC_LOADED) {
 			g_state = UL_LEAPC_LOADED;
+			// How it was mapped (#46): a private copy, or the original
+			// and why (no note = an elevated process, by design).
+			char how[UL_PATH_MAX + 256];
+			if (g_loaded_copy[0] != '\0') {
+				snprintf(how, sizeof(how), " (mapped from a private copy, %s, so the Ultraleap installer can update the original)",
+				         g_loaded_copy);
+			} else if (g_copy_note[0] != '\0') {
+				snprintf(how, sizeof(how), " (mapped directly: the private copy failed - %s)", g_copy_note);
+			} else {
+				how[0] = '\0';
+			}
 			if (i >= 0 && setting_skip[0] != '\0') {
 				snprintf(detail, detail_size,
-				         "LeapC loaded from %s - the LEAPC_PATH setting '%s' has no usable LeapC (%s), so "
+				         "LeapC loaded from %s%s - the LEAPC_PATH setting '%s' has no usable LeapC (%s), so "
 				         "a default location was used",
-				         path, path_setting, setting_skip);
+				         path, how, path_setting, setting_skip);
 			} else {
-				snprintf(detail, detail_size, "LeapC loaded from %s", path);
+				snprintf(detail, detail_size, "LeapC loaded from %s%s", path, how);
 			}
 			return g_state;
 		}
@@ -393,6 +594,18 @@ ul_leapc_load(const char *path_setting, char *detail, size_t detail_size)
 		snprintf(detail, detail_size, "no LeapC library at: %s", looked);
 	}
 	return g_state;
+}
+
+void
+ul_leapc_test_override_private_copy(const char *root, bool even_when_elevated)
+{
+#ifdef _WIN32
+	snprintf(g_copy_root_override, sizeof(g_copy_root_override), "%s", root != NULL ? root : "");
+	g_copy_even_when_elevated = even_when_elevated;
+#else
+	(void)root;
+	(void)even_when_elevated;
+#endif
 }
 
 const struct ul_leapc *
