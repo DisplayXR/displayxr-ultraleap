@@ -8,7 +8,14 @@
  * binds the handful of functions it calls at run time, from the Ultraleap
  * install on the user's machine:
  *
- * - nothing of Ultraleap's is shipped, copied or staged by DisplayXR;
+ * - nothing of Ultraleap's is shipped, packaged or staged by DisplayXR;
+ * - on Windows the library is loaded from a private per-user copy of the
+ *   user's own `LeapC.dll` (`%LOCALAPPDATA%\DisplayXR\LeapC\<version key>`),
+ *   not from the Ultraleap folder itself, so a DisplayXR process that keeps
+ *   LeapC loaded (the always-on service) never locks the file Ultraleap's
+ *   installer has to replace or remove (issue #46). An elevated process
+ *   loads the original instead: a user-writable copy must never be mapped
+ *   into a process above the user's integrity level;
  * - the library is always opened by ABSOLUTE PATH (on Windows with
  *   `LOAD_WITH_ALTERED_SEARCH_PATH`), never by bare name, so another
  *   `LeapC.dll` on `PATH` — the LeiaSR Platform installs one — can never be
@@ -105,6 +112,15 @@ ul_leapc_state_str(enum ul_leapc_state state);
  */
 bool
 ul_leapc_default_candidate(uint32_t index, char *out, size_t out_size);
+
+/*!
+ * TESTS ONLY (Windows): put the private copies under @p root instead of
+ * `%LOCALAPPDATA%\DisplayXR\LeapC` (NULL = back to the default), and make
+ * the copy even in an elevated process (CI runners are elevated). Call
+ * before @ref ul_leapc_load. A no-op on other platforms.
+ */
+void
+ul_leapc_test_override_private_copy(const char *root, bool even_when_elevated);
 
 #ifdef __cplusplus
 }

@@ -39,7 +39,11 @@ released. Do not describe them as supported.
    provider does not link LeapC: it binds it at run time, by absolute path, from the
    user's Ultraleap install (`src/ultraleap/ultraleap_leapc.c`). CI asserts the
    provider has no LeapC import. Never open LeapC by bare name — that is how another
-   `LeapC.dll` on `PATH` gets loaded (#933).
+   `LeapC.dll` on `PATH` gets loaded (#933). On Windows the loader maps a private
+   per-user copy of the user's own `LeapC.dll` (`%LOCALAPPDATA%\DisplayXR\LeapC\`),
+   never the Ultraleap folder's file, so the always-on service cannot lock the file
+   Ultraleap's installer replaces (#46); an elevated process maps the original. That
+   copy is made on the user's machine at run time: it is not shipping LeapC.
 3. **A missing Ultraleap install is a state, not a failure.** `probe()` and
    `create_devices` succeed without LeapC; the provider reports `ABSENT`, logs where
    it looked, and retries. Do not reintroduce a path where the provider fails to load
