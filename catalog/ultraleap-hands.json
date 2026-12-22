@@ -23,7 +23,7 @@
  "kind": "input_provider",
  "id": "ultraleap",
  "source_repo": "DisplayXR/displayxr-ultraleap",
- "recommended": "0.2.4",
+ "recommended": "0.2.5",
  "optional": true,
  "abi": {
   "xrt_input_plugin": {
@@ -104,8 +104,8 @@
   }
  ],
  "windows": {
-  "version": "0.2.4",
-  "file": "DisplayXRUltraleapSetup-0.2.4.<build>.exe",
+  "version": "0.2.5",
+  "file": "DisplayXRUltraleapSetup-0.2.5.<build>.exe",
   "args": [
    "/S"
   ],
