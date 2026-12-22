@@ -22,7 +22,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(
     DisplayXR-Ultraleap
-    VERSION 0.2.4
+    VERSION 0.2.5
     LANGUAGES C CXX
     DESCRIPTION "DisplayXR Ultraleap hands input-provider plug-in"
 )
@@ -59,7 +59,7 @@ option(ULTRALEAP_USE_LEAPC_STUB
 # VERIFIED RANGE is recorded in catalog/ultraleap-hands.json and checked in CI;
 # the installer's runtime floor derives from it (docs/trunk-dependencies.md).
 # --------------------------------------------------------------------------
-set(DXR_RUNTIME_GIT_TAG "v2.74.0" CACHE STRING
+set(DXR_RUNTIME_GIT_TAG "v2.77.0" CACHE STRING
     "displayxr-runtime release tag this provider is built against (exact pin, ADR-063).")
 set(DXR_RUNTIME_SOURCE_DIR "" CACHE PATH
     "Optional local displayxr-runtime checkout to build against instead of fetching.")
